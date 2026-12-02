@@ -138,9 +138,9 @@ from Item_type
 group by is_component
 
 select 
-	count(*) 			as total_material_names
-	max(material_price) as max_material_price
-	min(material_price) as min_material_price
+	count(*) 			as total_material_names,
+	max(materials_price) as max_materials_price,
+	min(materials_price) as min_materials_price
 from Materials
  
 select
@@ -157,13 +157,13 @@ select
 from Item_type
 group by cube(item_type_name, is_component)
 
-select
-	item_type_name,
-	is_component,
-	count(*) as cnt
-from Item_type
-group by rollup(item_type_name, is_component)
-order by is_component nulls last, item_type_name last
+select 
+    item_status,
+    item_kind,
+    count(*) as cnt
+from Item
+group by rollup(item_status, item_kind)
+order by item_status nulls last, item_kind nulls last
 
 select 
     materials_name,
@@ -189,14 +189,9 @@ select materials_name, materials_price
 from Materials 
 where materials_name like '%Золото%'
 
-select pawn_id, pawn_date 
+select pawn_id, pawn_sign_date
 from Pawn 
-where order_date::text not like '%-03-%'
-
-select order_id, order_date 
-from Orders 
-where order_date::text not like '%5%'
-
+where pawn_sign_date::text not like '%-03-%'
 
 -- 2 задание
 select p.pawn_id, c.client_last_name, it.item_type_name, p.pawn_summ
@@ -259,7 +254,7 @@ having count(p.pawn_id) > 2
 select client_last_name
 from Client
 where client_id in(
-	select p.pawn_clien_id
+	select p.pawn_client_id
 	from Pawn p
 	inner join Item i on p.pawn_item_id = i.item_id
 	inner join Item_type it on i.item_type_id = it.item_type_id
@@ -270,9 +265,9 @@ where client_id in(
 -- 3 задание
 create view view_pawn_details as
 	select
-		p.pawn_id
+		p.pawn_id,
 		p.pawn_sign_date,
-		p.pawn_summ
+		p.pawn_summ,
 		c.client_last_name,
 		c.client_first_name,
 		it.item_type_name,
@@ -295,7 +290,112 @@ create view client_pawns_statistic as
 
 with client_total as (
 select 
-	pawn_client_d
-	sum(paswn_summ) as summ
-	from 
+	pawn_client_id,
+	sum(pawn_summ) as summ
+	from Pawn
+	group by pawn_client_id
 )
+select 
+	c.client_last_name, 
+	ct.summ
+from Client c
+inner join client_total ct on c.client_id = ct.pawn_client_id
+where ct.summ > (select avg(summ) from client_total)
+
+
+-- 4 задание
+select pawn_id, pawn_summ,
+	row_number() over (order by pawn_summ desc) as row_num
+from Pawn
+
+select item_id, item_status, item_percent_wear,
+       rank() over (partition by item_status order by item_percent_wear desc) as rank_by_status
+from Item
+
+
+-- 5 задание
+select 
+	item_type_name as itn
+from Item_type
+union
+select materials_name as mn
+from Materials
+order by itn asc
+
+select item_type_id
+from Item_type
+except
+select item_type_id 
+from Item
+
+
+-- 6 задание
+with pivoted_data as (
+    select 
+        item_kind, 
+        sum(case when item_status = 'принято' then 1 else 0 end) as cnt_accepted,
+        sum(case when item_status = 'на_продаже' then 1 else 0 end) as cnt_on_sale
+    from Item
+    group by item_kind
+)
+select item_kind, 'принято' as status_name, cnt_accepted as count_items 
+from pivoted_data 
+where cnt_accepted > 0 
+
+union all
+
+select item_kind, 'на_продаже' as status_name, cnt_on_sale as count_items 
+from pivoted_data 
+where cnt_on_sale > 0
+
+-- 2 часть
+-- 1 задание 
+select 
+	i.item_id,
+	it.item_type_name
+from Item i
+inner join Item_type it on i.item_type_id = it.item_type_id
+where i.item_status = 'на_продаже'
+
+-- 2 задание
+select 
+	p.pawn_sign_date,
+	it.item_type_name,
+	count(i.item_id)
+from Pawn p
+inner join Item i on p.pawn_item_id = i.item_id
+inner join Item_type it on i.item_type_id = it.item_type_id
+where p.pawn_redemption_date is null and i.item_status = 'принято'
+group by p.pawn_sign_date, it.item_type_name
+
+-- 3 задание
+select
+	it.item_type_name,
+	sum(p.pawn_summ * (p.pawn_comis / 100.0))
+from Pawn p
+inner join Item i on p.pawn_item_id = i.item_id
+inner join Item_type it on i.item_type_id = it.item_type_id
+where p.pawn_sign_date >= date_trunc('year', current_date)
+group by it.item_type_name
+
+-- 4 задание
+select 
+	c.client_last_name,
+	c.client_first_name, 
+	p.pawn_id,
+	p.pawn_end_date
+from Client c
+inner join Pawn p on c.client_id = p.pawn_client_id
+where p.pawn_redemption_date is null 
+  and p.pawn_end_date < current_date
+
+-- 5 задание
+select 
+	c.client_last_name,
+	c.client_first_name,
+	count(p.pawn_id),
+	count(p.pawn_redemption_date)
+from Client c
+inner join Pawn p on c.client_id = p.pawn_client_id
+group by c.client_id, c.client_last_name, c.client_first_name
+having count(p.pawn_id) >= 2 and count(p.pawn_id) = count(p.pawn_redemption_date)
