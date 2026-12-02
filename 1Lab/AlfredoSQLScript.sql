@@ -103,3 +103,199 @@ FROM Client c
 JOIN Pawn p ON p.pawn_client_id = c.client_id
 GROUP BY c.client_last_name
 ORDER BY cnt DESC;
+
+
+
+
+
+
+
+-- 3 лаборатоная
+-- 1 часть
+-- 1 задание
+select 
+	materials_name, 
+	materials_price
+from Materials 
+order by materials_name asc, materials_price desc
+
+select *
+from Pawn
+where pawn_sign_date > '2025-10-01'
+
+select *
+from Item_type
+where is_component = false
+
+select *
+from Materials
+where materials_price between 1500.00 and 5800.00
+
+select 
+	is_component,
+	count(*) as count_items
+from Item_type
+group by is_component
+
+select 
+	count(*) 			as total_material_names
+	max(material_price) as max_material_price
+	min(material_price) as min_material_price
+from Materials
+ 
+select
+	item_type_name, 
+    is_component,
+	count(*) as cnt
+from Item_type
+group by rollup(item_type_name, is_component)
+
+select
+	item_type_name, 
+    is_component,
+	count(*) as cnt
+from Item_type
+group by cube(item_type_name, is_component)
+
+select
+	item_type_name,
+	is_component,
+	count(*) as cnt
+from Item_type
+group by rollup(item_type_name, is_component)
+order by is_component nulls last, item_type_name last
+
+select 
+    materials_name,
+    case 
+        when materials_price >= 3000 then 'Дорогие'
+        else 'Дешевые'
+    end as price_category,
+    count(*) AS cnt,
+    sum(materials_price) as total_price
+from Materials
+group by cube (materials_name, 
+               case 
+                   when materials_price >= 3000 then 'Дорогие'
+                   else 'Дешевые'
+               end)
+order by materials_name nulls last, price_category nulls last
+
+select item_type_name 
+from Item_type 
+where item_type_name not like '%о%'
+
+select materials_name, materials_price 
+from Materials 
+where materials_name like '%Золото%'
+
+select pawn_id, pawn_date 
+from Pawn 
+where order_date::text not like '%-03-%'
+
+select order_id, order_date 
+from Orders 
+where order_date::text not like '%5%'
+
+
+-- 2 задание
+select p.pawn_id, c.client_last_name, it.item_type_name, p.pawn_summ
+from Pawn p, Client c, Item i, Item_type it
+where p.pawn_client_id = c.client_id
+  and p.pawn_item_id = i.item_id
+  and i.item_type_id = it.item_type_id
+
+select p.pawn_client_id, p.pawn_item_id, p.pawn_sign_date, p.pawn_summ
+from Pawn p
+inner join Client c on p.pawn_client_id = c.client_id
+inner join Item   i on p.pawn_item_id = i.item_id
+inner join Item_type it on i.item_type_id = it.item_type_id
+
+select i.item_id, it.item_type_name, i.item_sale_price, i.item_sale_date
+from Item i
+inner join Item_type it on i.item_type_id = it.item_type_id
+where i.item_status = 'продано_с_витрины'
+
+select 
+	c.client_last_name, 
+	p.pawn_id, 
+	p.pawn_summ
+from Client c
+left join Pawn p on c.client_id = p.pawn_client_id
+
+select 
+	p.pawn_id, 
+	p.pawn_summ, 
+	c.client_last_name
+from Client c
+right join Pawn p on c.client_id = p.pawn_client_id 
+
+select 
+	c.client_last_name, 
+	c.client_first_name, 
+	count(p.pawn_id) as total_pawns, 
+	sum(p.pawn_summ) as total_summ
+from Client c
+inner join Pawn p on c.client_id = p.pawn_client_id
+group by c.client_last_name, c.client_first_name 
+
+select 
+	it.item_type_name, 
+	avg(p.pawn_summ) as avg_pawn_summ
+from Pawn p
+inner join Item i on p.pawn_item_id = i.item_id
+inner join Item_type it on i.item_type_id = it.item_type_id
+group by it.item_type_name
+
+select 
+	c.client_last_name, 
+	count(p.pawn_id) as total_pawns
+from Client c
+inner join Pawn p on c.client_id = p.pawn_client_id
+group by c.client_last_name
+having count(p.pawn_id) > 2
+
+
+select client_last_name
+from Client
+where client_id in(
+	select p.pawn_clien_id
+	from Pawn p
+	inner join Item i on p.pawn_item_id = i.item_id
+	inner join Item_type it on i.item_type_id = it.item_type_id
+	where it.item_type_name = 'кольцо'
+	)
+
+
+-- 3 задание
+create view view_pawn_details as
+	select
+		p.pawn_id
+		p.pawn_sign_date,
+		p.pawn_summ
+		c.client_last_name,
+		c.client_first_name,
+		it.item_type_name,
+		i.item_status
+	from Pawn p
+	inner join Client c on p.pawn_client_id = c.client_id
+	inner join Item i on p.pawn_item_id = i.item_id
+	inner join Item_type it on i.item_type_id = it.item_type_id
+
+create view client_pawns_statistic as
+	select 
+		c.client_id,
+		c.client_last_name,
+		c.client_first_name,
+		count(p.pawn_id) as cnt,
+		sum(p.pawn_summ) as summ
+		from Client c
+		left join Pawn p on c.client_id = p.pawn_client_id
+		group by c.client_id, c.client_last_name
+
+with client_total as (
+select 
+	pawn_client_d
+	sum(paswn_summ) as summ
+	from 
+)
