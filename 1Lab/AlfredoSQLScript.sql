@@ -130,54 +130,54 @@ GROUP BY c.client_last_name
 ORDER BY cnt DESC;
 
 
--- 3 лаборатоная
+-- 3 лабораторная
 -- 1 часть
 -- 1 задание
 
--- [п. 1.1] Выбирает материалы и сортирует их по названию по возрастанию, а при совпадении названий — по цене по убыванию.
--- Возвращает: столбцы materials_name и materials_price для всех записей таблицы Materials.
+-- [п. 1.1] Выбрать из произвольной таблицы данные и отсортировать их по двум произвольным имеющимся в таблице признакам (разные направления сортировки).
+-- Выводит: materials_name и materials_price, отсортированные по materials_name ASC, materials_price DESC.
 select 
 	materials_name, 
 	materials_price
 from Materials 
 order by materials_name asc, materials_price desc
 
--- [п. 1.2] Выбирает залоговые операции с датой оформления позже 2025-10-01.
--- Возвращает: все столбцы таблицы Pawn для подходящих записей.
+-- [п. 1.2, пример 1] Выбрать из произвольной таблицы те записи, которые удовлетворяют условию отбора (where).
+-- Выводит: все столбцы таблицы Pawn для записей, где pawn_sign_date > '2025-10-01'.
 select *
 from Pawn
 where pawn_sign_date > '2025-10-01'
 
--- [п. 1.2] Выбирает виды изделий из справочника Item_type, которые не являются компонентами (is_component = false).
--- Возвращает: все столбцы таблицы Item_type для некомпонентных типов изделий.
+-- [п. 1.2, пример 2] Выбрать из произвольной таблицы те записи, которые удовлетворяют условию отбора (where).
+-- Выводит: все столбцы Item_type, где is_component = false.
 select *
 from Item_type
 where is_component = false
 
--- [п. 1.2] Выбирает материалы со стоимостью в диапазоне от 1500.00 до 5800.00 включительно.
--- Возвращает: все столбцы таблицы Materials, попадающие в указанный ценовой интервал.
+-- [п. 1.2, пример 3] Выбрать из произвольной таблицы те записи, которые удовлетворяют условию отбора (where).
+-- Выводит: все столбцы Materials, где materials_price находится в диапазоне от 1500.00 до 5800.00 включительно.
 select *
 from Materials
 where materials_price between 1500.00 and 5800.00
 
--- [п. 1.3] Группирует виды изделий по признаку is_component и подсчитывает количество записей в каждой группе.
--- Возвращает: признак is_component и количество типов изделий (count_items).
+-- [п. 1.3, пример 1] Привести примеры 2-3 запросов с использованием агрегатных функций (count, max, sum и др.) с группировкой и без группировки.
+-- Выводит: is_component и count_items — количество типов изделий в каждой группе.
 select 
 	is_component,
 	count(*) as count_items
 from Item_type
 group by is_component
 
--- [п. 1.3] Вычисляет общую агрегатную статистику по таблице Materials без группировки.
--- Возвращает: одну строку с общим числом материалов (total_material_names), максимальной (max_materials_price) и минимальной (min_materials_price) ценой.
+-- [п. 1.3, пример 2] Привести примеры 2-3 запросов с использованием агрегатных функций (count, max, sum и др.) с группировкой и без группировки.
+-- Выводит: одну строку: total_material_names, max_materials_price, min_materials_price.
 select 
 	count(*) 			as total_material_names,
 	max(materials_price) as max_materials_price,
 	min(materials_price) as min_materials_price
 from Materials
  
--- [п. 1.4] Подсчитывает количество видов изделий с группировкой ROLLUP по двум столбцам (item_type_name, is_component), добавляя промежуточные и общий итоги.
--- Возвращает: item_type_name, is_component и счётчик cnt (включая строки подытогов и общего итога с NULL).
+-- [п. 1.4, пример 1] Привести примеры подведения подытога с использованием GROUP BY [ALL] [CUBE | ROLLUP] (2-3 запроса). В ROLLUP и CUBE использовать не менее 2-х столбцов.
+-- Выводит: item_type_name, is_component и cnt с промежуточными и общим итогами по ROLLUP.
 select
 	item_type_name, 
     is_component,
@@ -185,8 +185,8 @@ select
 from Item_type
 group by rollup(item_type_name, is_component)
 
--- [п. 1.4] Подсчитывает количество видов изделий с группировкой CUBE по двум столбцам (item_type_name, is_component) для всех комбинаций группировок и итогов.
--- Возвращает: item_type_name, is_component и счётчик cnt для всех сочетаний подытогов и общего итога.
+-- [п. 1.4, пример 2] Привести примеры подведения подытога с использованием GROUP BY [ALL] [CUBE | ROLLUP] (2-3 запроса). В ROLLUP и CUBE использовать не менее 2-х столбцов.
+-- Выводит: item_type_name, is_component и cnt для всех комбинаций CUBE и общего итога.
 select
 	item_type_name, 
     is_component,
@@ -194,8 +194,8 @@ select
 from Item_type
 group by cube(item_type_name, is_component)
 
--- [п. 1.4] Формирует иерархические подытоги и общий итог по статусу (item_status) и виду (item_kind) изделий с помощью ROLLUP и выводит NULL в конце.
--- Возвращает: item_status, item_kind и количество изделий cnt.
+-- [п. 1.4, пример 3] Привести примеры подведения подытога с использованием GROUP BY [ALL] [CUBE | ROLLUP] (2-3 запроса). В ROLLUP и CUBE использовать не менее 2-х столбцов.
+-- Выводит: item_status, item_kind и cnt с иерархическими подытогами ROLLUP и общим итогом.
 select 
     item_status,
     item_kind,
@@ -204,8 +204,8 @@ from Item
 group by rollup(item_status, item_kind)
 order by item_status nulls last, item_kind nulls last
 
--- [п. 1.4 / 6.1] Группирует материалы по названию и ценовой категории ('Дорогие' / 'Дешевые') с помощью CUBE, подсчитывая количество и сумму цен.
--- Возвращает: materials_name, price_category, количество записей cnt и сумму цен total_price по всем комбинациям куба.
+-- [п. 1.4 / 6.1] 1.4: подведение подытогов через CUBE по двум столбцам; 6.1: получение сводной таблицы с использованием CASE.
+-- Выводит: materials_name, price_category, cnt и total_price по всем комбинациям CUBE.
 select 
     materials_name,
     case 
@@ -222,51 +222,51 @@ group by cube (materials_name,
                end)
 order by materials_name nulls last, price_category nulls last
 
--- [п. 1.5] Выбирает названия видов изделий, в которых отсутствует буква «о» (с учётом регистра в PostgreSQL).
--- Возвращает: столбец item_type_name для подходящих видов изделий.
+-- [п. 1.5, пример 1] Выбрать из таблиц информацию об объектах, в названиях которых нет заданной последовательности букв (LIKE).
+-- Выводит: item_type_name видов изделий, в названии которых нет буквы «о».
 select item_type_name 
 from Item_type 
 where item_type_name not like '%о%'
 
--- [п. 1.5 / доп. пример LIKE] Выбирает материалы, название которых содержит подстроку «Золото».
--- Возвращает: столбцы materials_name и materials_price для найденных материалов.
+-- [п. 1.5, доп. пример LIKE] Дополнительный пример LIKE: в названии есть подстрока «Золото».
+-- Выводит: materials_name и materials_price материалов, название которых содержит «Золото».
 select materials_name, materials_price 
 from Materials 
 where materials_name like '%Золото%'
 
--- [п. 1.5] Выбирает залоговые билеты, дата оформления которых не приходится на март ('-03-').
--- Возвращает: столбцы pawn_id и pawn_sign_date для записей вне марта.
+-- [п. 1.5, пример 2] Пример LIKE по дате: в дате нет последовательности '-03-', то есть оформление не в марте.
+-- Выводит: pawn_id и pawn_sign_date залоговых билетов, оформленных не в марте.
 select pawn_id, pawn_sign_date
 from Pawn 
 where pawn_sign_date::text not like '%-03-%'
 
 -- 2 задание
 
--- [п. 2.1] Соединяет Pawn, Client, Item и Item_type через перечисление таблиц и условие WHERE, заменяя коды на фамилию клиента и название вида изделия.
--- Возвращает: pawn_id, client_last_name, item_type_name и pawn_summ.
+-- [п. 2.1, пример 1] Вывести информацию подчиненной (дочерней) таблицы, заменяя коды (значения внешних ключей) соответствующими символьными значениями из родительских таблиц. Привести 2-3 запроса с использованием классического подхода соединения таблиц (where).
+-- Выводит: pawn_id, client_last_name, item_type_name и pawn_summ.
 select p.pawn_id, c.client_last_name, it.item_type_name, p.pawn_summ
 from Pawn p, Client c, Item i, Item_type it
 where p.pawn_client_id = c.client_id
   and p.pawn_item_id = i.item_id
   and i.item_type_id = it.item_type_id
 
--- [п. 2.2] Реализует выборку по связанным таблицам Pawn, Client, Item и Item_type через явное внутреннее соединение INNER JOIN.
--- Возвращает: pawn_client_id, pawn_item_id, pawn_sign_date и pawn_summ для связанных записей.
+-- [п. 2.2, пример 1] Реализовать запросы пункта 2.1 через внутреннее соединение inner join.
+-- Выводит: pawn_client_id, pawn_item_id, pawn_sign_date и pawn_summ для связанных записей.
 select p.pawn_client_id, p.pawn_item_id, p.pawn_sign_date, p.pawn_summ
 from Pawn p
 inner join Client c on p.pawn_client_id = c.client_id
 inner join Item   i on p.pawn_item_id = i.item_id
 inner join Item_type it on i.item_type_id = it.item_type_id
 
--- [п. 2.2] Выбирает изделия со статусом 'продано_с_витрины', соединяя Item и Item_type через INNER JOIN.
--- Возвращает: item_id, item_type_name, item_sale_price и item_sale_date проданных с витрины изделий.
+-- [п. 2.2, пример 2] Реализовать запросы пункта 2.1 через внутреннее соединение inner join.
+-- Выводит: item_id, item_type_name, item_sale_price и item_sale_date изделий со статусом 'продано_с_витрины'.
 select i.item_id, it.item_type_name, i.item_sale_price, i.item_sale_date
 from Item i
 inner join Item_type it on i.item_type_id = it.item_type_id
 where i.item_status = 'продано_с_витрины'
 
--- [п. 2.3] Выполняет левое внешнее соединение Client и Pawn (LEFT JOIN), сохраняя всех клиентов даже без залоговых операций.
--- Возвращает: client_last_name, а также pawn_id и pawn_summ (или NULL, если залогов у клиента нет).
+-- [п. 2.3, пример 1] Левое внешнее соединение left join. Привести 2-3 запроса.
+-- Выводит: client_last_name, pawn_id и pawn_summ; для клиентов без залогов pawn_id и pawn_summ будут NULL.
 select 
 	c.client_last_name, 
 	p.pawn_id, 
@@ -274,8 +274,8 @@ select
 from Client c
 left join Pawn p on c.client_id = p.pawn_client_id
 
--- [п. 2.3 / 2.4] Выполняет правое внешнее соединение Client и Pawn (RIGHT JOIN), сохраняя все записи из таблицы Pawn.
--- Возвращает: pawn_id, pawn_summ и client_last_name для каждой залоговой операции.
+-- [п. 2.4, пример 1] Правое внешнее соединение right join. Привести 2-3 запроса.
+-- Выводит: pawn_id, pawn_summ и client_last_name для каждой залоговой операции.
 select 
 	p.pawn_id, 
 	p.pawn_summ, 
@@ -283,8 +283,8 @@ select
 from Client c
 right join Pawn p on c.client_id = p.pawn_client_id 
 
--- [п. 2.5] Соединяет Client и Pawn, группирует по ФИО клиента и считает число залогов и их общую сумму.
--- Возвращает: client_last_name, client_first_name, количество залогов total_pawns и сумму total_summ.
+-- [п. 2.5, пример 1] Привести примеры 2-3 запросов с использованием агрегатных функций и группировки.
+-- Выводит: client_last_name, client_first_name, total_pawns и total_summ по каждому клиенту.
 select 
 	c.client_last_name, 
 	c.client_first_name, 
@@ -294,8 +294,8 @@ from Client c
 inner join Pawn p on c.client_id = p.pawn_client_id
 group by c.client_last_name, c.client_first_name 
 
--- [п. 2.5] Соединяет Pawn, Item и Item_type и вычисляет среднюю сумму залога по каждому виду изделия.
--- Возвращает: item_type_name и среднюю сумму залога avg_pawn_summ.
+-- [п. 2.5, пример 2] Привести примеры 2-3 запросов с использованием агрегатных функций и группировки.
+-- Выводит: item_type_name и avg_pawn_summ — среднюю сумму залога по каждому виду изделия.
 select 
 	it.item_type_name, 
 	avg(p.pawn_summ) as avg_pawn_summ
@@ -304,8 +304,8 @@ inner join Item i on p.pawn_item_id = i.item_id
 inner join Item_type it on i.item_type_id = it.item_type_id
 group by it.item_type_name
 
--- [п. 2.6] Группирует залоги по фамилии клиента и отбирает через HAVING только клиентов с количеством залогов строго больше 2.
--- Возвращает: client_last_name и total_pawns для клиентов с более чем 2 залогами.
+-- [п. 2.6, пример 1] Привести примеры 2-3 запросов с использованием группировки и условия отбора групп (Having).
+-- Выводит: client_last_name и total_pawns для клиентов, у которых количество залогов строго больше 2.
 select 
 	c.client_last_name, 
 	count(p.pawn_id) as total_pawns
@@ -314,8 +314,8 @@ inner join Pawn p on c.client_id = p.pawn_client_id
 group by c.client_last_name
 having count(p.pawn_id) > 2
 
--- [п. 2.7] Находит клиентов через вложенный запрос с оператором IN, которые сдавали в залог изделия вида 'кольцо'.
--- Возвращает: столбец client_last_name подходящих клиентов.
+-- [п. 2.7, пример 1] Привести примеры 3-4 вложенных (соотнесенных, c использованием IN, EXISTS) запросов.
+-- Выводит: client_last_name клиентов, которые сдавали в залог изделия вида 'кольцо' (вложенный запрос с IN).
 select client_last_name
 from Client
 where client_id in(
@@ -326,11 +326,10 @@ where client_id in(
 	where it.item_type_name = 'кольцо'
 	)
 
-
 -- 3 задание
 
--- [п. 3.1] Создаёт представление view_pawn_details с подробной информацией о залоге, клиенте, виде и статусе изделия.
--- Возвращает: статус создания представления (CREATE VIEW); при выборке из него возвращает поля pawn_id, pawn_sign_date, pawn_summ, client_last_name, client_first_name, item_type_name, item_status.
+-- [п. 3.1, представление 1] На основе любых запросов из п. 2 создать два представления (VIEW).
+-- Выводит: статус создания представления view_pawn_details; при выборке — pawn_id, pawn_sign_date, pawn_summ, client_last_name, client_first_name, item_type_name, item_status.
 create view view_pawn_details as
 	select
 		p.pawn_id,
@@ -345,8 +344,8 @@ create view view_pawn_details as
 	inner join Item i on p.pawn_item_id = i.item_id
 	inner join Item_type it on i.item_type_id = it.item_type_id
 
--- [п. 3.1] Создаёт представление client_pawns_statistic со статистикой по количеству и сумме залогов для каждого клиента.
--- Возвращает: статус создания представления (CREATE VIEW); при выборке возвращает client_id, client_last_name, client_first_name, cnt и summ.
+-- [п. 3.1, представление 2] На основе любых запросов из п. 2 создать два представления (VIEW).
+-- Выводит: статус создания представления client_pawns_statistic; при выборке — client_id, client_last_name, client_first_name, cnt, summ.
 create view client_pawns_statistic as
 	select 
 		c.client_id,
@@ -358,8 +357,8 @@ create view client_pawns_statistic as
 		left join Pawn p on c.client_id = p.pawn_client_id
 		group by c.client_id, c.client_last_name
 
--- [п. 3.2] Использует CTE client_total для подсчёта суммы залогов по клиентам и выбирает тех, чья сумма выше средней по клиентам.
--- Возвращает: client_last_name и суммарную сумму залогов ct.summ для клиентов выше среднего.
+-- [п. 3.2, пример 1] Привести примеры использования общетабличных выражений (СТЕ) (2-3 запроса).
+-- Выводит: client_last_name и ct.summ для клиентов, у которых суммарная сумма залогов выше средней по клиентам.
 with client_total as (
 select 
 	pawn_client_id,
@@ -374,26 +373,24 @@ from Client c
 inner join client_total ct on c.client_id = ct.pawn_client_id
 where ct.summ > (select avg(summ) from client_total)
 
-
 -- 4 задание
 
--- [п. 4.1] Нумерует залоговые операции оконной функцией ROW_NUMBER() по убыванию суммы залога без секционирования.
--- Возвращает: pawn_id, pawn_summ и порядковый номер row_num.
+-- [п. 4.1, пример 1] Привести примеры 3-4 запросов с использованием ROW_NUMBER, RANK, DENSE_RANK (c PARTITION BY и без).
+-- Выводит: pawn_id, pawn_summ и row_num — порядковый номер по убыванию суммы залога (ROW_NUMBER без PARTITION BY).
 select pawn_id, pawn_summ,
 	row_number() over (order by pawn_summ desc) as row_num
 from Pawn
 
--- [п. 4.1] Ранжирует изделия функцией RANK() по убыванию процента износа внутри каждой группы статуса item_status.
--- Возвращает: item_id, item_status, item_percent_wear и ранг rank_by_status.
+-- [п. 4.1, пример 2] Привести примеры 3-4 запросов с использованием ROW_NUMBER, RANK, DENSE_RANK (c PARTITION BY и без).
+-- Выводит: item_id, item_status, item_percent_wear и rank_by_status — ранг по убыванию износа внутри каждого item_status (RANK с PARTITION BY).
 select item_id, item_status, item_percent_wear,
        rank() over (partition by item_status order by item_percent_wear desc) as rank_by_status
 from Item
 
-
 -- 5 задание
 
--- [п. 5.1] Объединяет названия видов изделий и материалов через UNION (без дублей) и сортирует результат по возрастанию.
--- Возвращает: единый столбец itn с уникальными названиями.
+-- [п. 5.1, пример 1] Привести примеры 3-4 запросов с использованием UNION / UNION ALL, EXCEPT, INTERSECT. Данные в одном из запросов отсортируйте по произвольному признаку.
+-- Выводит: единый столбец itn с уникальными названиями видов изделий и материалов, отсортированный по возрастанию.
 select 
 	item_type_name as itn
 from Item_type
@@ -402,19 +399,19 @@ select materials_name as mn
 from Materials
 order by itn asc
 
--- [п. 5.1] Находит разность множеств (EXCEPT): идентификаторы видов изделий из Item_type, которые не встречаются в таблице Item.
--- Возвращает: столбец item_type_id неиспользуемых в Item видов изделий.
+-- [п. 5.1, пример 2] Привести примеры 3-4 запросов с использованием UNION / UNION ALL, EXCEPT, INTERSECT. Данные в одном из запросов отсортируйте по произвольному признаку.
+-- Выводит: item_type_id видов изделий из Item_type, которые не встречаются в таблице Item (EXCEPT).
 select item_type_id
 from Item_type
 except
 select item_type_id 
 from Item
 
-
 -- 6 задание
 
--- [п. 6.1 / 6.2] Через CTE и агрегацию с CASE разворачивает статусы ('принято', 'на_продаже') по видам item_kind, а затем через UNION ALL приводит к плоскому списку (аналог unpivot).
--- Возвращает: item_kind, status_name и количество изделий count_items (где количество больше 0).
+-- [п. 6.1] Привести примеры получения сводных (итоговых) таблиц с использованием CASE.
+-- Дополнительно UNION ALL разворачивает результат в плоский список, что является аналогом UNPIVOT.
+-- Выводит: item_kind, status_name и count_items для статусов 'принято' и 'на_продаже', где count_items > 0.
 with pivoted_data as (
     select 
         item_kind, 
@@ -436,8 +433,8 @@ where cnt_on_sale > 0
 -- 2 часть
 -- 1 задание 
 
--- [Часть 2, запрос a] Выдаёт список товаров, выставленных на продажу (item_status = 'на_продаже'), с их видом.
--- Возвращает: item_id и item_type_name товаров в статусе 'на_продаже'.
+-- [Часть 2, п. a] Выдать список товаров, выставленных на продажу.
+-- Выводит: item_id и item_type_name товаров со статусом 'на_продаже'.
 select 
 	i.item_id,
 	it.item_type_name
@@ -447,8 +444,8 @@ where i.item_status = 'на_продаже'
 
 -- 2 задание
 
--- [Часть 2, запрос b] Выдаёт принятые в залог и ещё не выкупленные изделия с группировкой по дате оформления и виду товара.
--- Возвращает: дату оформления pawn_sign_date, вид товара item_type_name и количество изделий count.
+-- [Часть 2, п. b] Выдать список товаров, принятых в залог (дата, вид товара, количество).
+-- Выводит: pawn_sign_date, item_type_name и count — количество принятых в залог и ещё не выкупленных изделий по дате и виду товара.
 select 
 	p.pawn_sign_date,
 	it.item_type_name,
@@ -461,8 +458,8 @@ group by p.pawn_sign_date, it.item_type_name
 
 -- 3 задание
 
--- [Часть 2, запрос c] Считает выручку ломбарда от комиссионных с начала текущего года по каждому виду товара.
--- Возвращает: item_type_name и сумму комиссионных для договоров с даты начала текущего года.
+-- [Часть 2, п. c] Найти выручку ломбарда от комиссионных с начала текущего года для каждого вида товара.
+-- Выводит: item_type_name и сумму комиссионных по договорам с начала текущего года.
 select
 	it.item_type_name,
 	sum(p.pawn_summ * (p.pawn_comis / 100.0))
@@ -474,8 +471,8 @@ group by it.item_type_name
 
 -- 4 задание
 
--- [Часть 2, запрос d] Находит клиентов, у которых истёк срок возврата (pawn_end_date < current_date) и товар ещё не выкуплен.
--- Возвращает: client_last_name, client_first_name, pawn_id и pawn_end_date просроченных залогов.
+-- [Часть 2, п. d] Найти клиентов, которые не выкупили свой товар в срок.
+-- Выводит: client_last_name, client_first_name, pawn_id и pawn_end_date для просроченных и невыкупленных залогов.
 select 
 	c.client_last_name,
 	c.client_first_name, 
@@ -488,8 +485,8 @@ where p.pawn_redemption_date is null
 
 -- 5 задание
 
--- [Часть 2, запрос e] Находит клиентов с числом залогов от 2 и выше, у которых все оформленные залоги имеют дату выкупа (pawn_redemption_date).
--- Возвращает: client_last_name, client_first_name, общее число залогов и число выкупленных залогов.
+-- [Часть 2, п. e] Найти клиентов, пользовавшихся услугами ломбарда 2 и более раз и всегда выкупавших все свои товары.
+-- Выводит: client_last_name, client_first_name, общее число залогов и число выкупленных залогов.
 select 
 	c.client_last_name,
 	c.client_first_name,
