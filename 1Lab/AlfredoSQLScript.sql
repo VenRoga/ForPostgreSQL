@@ -461,13 +461,18 @@ group by p.pawn_sign_date, it.item_type_name
 -- Задача [Часть 2, п. c]: Рассчитать доход ломбарда от комиссионных по договорам, оформленным с начала текущего года, с разбивкой по видам товаров.
 -- Выводит: item_type_name и сумму комиссионных по договорам с начала текущего года.
 select
-	it.item_type_name,
-	sum(p.pawn_summ * (p.pawn_comis / 100.0))
-from Pawn p
-inner join Item i on p.pawn_item_id = i.item_id
-inner join Item_type it on i.item_type_id = it.item_type_id
-where p.pawn_sign_date >= date_trunc('year', current_date)
-group by it.item_type_name
+    it.item_type_name,
+    case
+        when sum(p.pawn_summ * (p.pawn_comis / 100.0)) is null then 0
+        else sum(p.pawn_summ * (p.pawn_comis / 100.0))
+    end as commission_sum
+from item_type it
+left join item i on i.item_type_id = it.item_type_id
+left join pawn p on p.pawn_item_id = i.item_id
+    and p.pawn_redemption_date is not null
+    and p.pawn_redemption_date >= date_trunc('year', current_date)
+group by it.item_type_id, it.item_type_name
+order by it.item_type_name;
 
 -- 4 задание
 
@@ -487,12 +492,13 @@ where p.pawn_redemption_date is null
 
 -- Задача [Часть 2, п. e]: Найти добросовестных постоянных клиентов, которые оформили 2 и более залога и выкупили каждый из них.
 -- Выводит: client_last_name, client_first_name, общее число залогов и число выкупленных залогов.
-select 
-	c.client_last_name,
-	c.client_first_name,
-	count(p.pawn_id),
-	count(p.pawn_redemption_date)
+select
+    c.client_last_name,
+    c.client_first_name,
+    count(p.pawn_id),
+    count(p.pawn_redemption_date)
 from Client c
-inner join Pawn p on c.client_id = p.pawn_client_id
+join Pawn p on c.client_id = p.pawn_client_id
 group by c.client_id, c.client_last_name, c.client_first_name
-having count(p.pawn_id) >= 2 and count(p.pawn_id) = count(p.pawn_redemption_date)
+having count(p.pawn_id) >= 2 and count(*) filter (
+    where p.pawn_redemption_date is null and p.pawn_end_date < current_date) = 0;
