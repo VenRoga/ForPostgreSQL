@@ -1,15 +1,3 @@
--- Подготовка схемы и тестовых данных (вспомогательные запросы и наполнение таблиц)
-
--- Задача: Получить перечень всех таблиц базы данных ломбарда в схеме public в алфавитном порядке.
--- Возвращает: один столбец tablename с именами таблиц.
-SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename;
-
--- Задача: Получить список пользовательских справочных типов-перечислений (ENUM), заданных в базе данных.
--- Возвращает: один столбец typname с названиями перечислимых типов.
-SELECT typname FROM pg_type WHERE typtype = 'e';
-
--- Задача: Внести в справочник видов изделий и комплектующих 10 позиций с признаком того, является ли позиция комплектующим или вставкой.
--- Возвращает: статус выполнения вставки (INSERT 0 10).
 INSERT INTO Item_type (Item_type_name, is_component) VALUES
 ('Кольцо',        FALSE),
 ('Серьга',        FALSE),
@@ -22,8 +10,6 @@ INSERT INTO Item_type (Item_type_name, is_component) VALUES
 ('Сапфир',       	TRUE),
 ('Рубин',			TRUE);
 
--- Задача: Внести в справочник материалов 10 наименований (металлы и камни) с указанием цены.
--- Возвращает: статус выполнения вставки (INSERT 0 10).
 INSERT INTO Materials (materials_name, materials_price) VALUES
 ('Золото 585',   4500.00),
 ('Золото 750',   5800.00),
@@ -36,8 +22,6 @@ INSERT INTO Materials (materials_name, materials_price) VALUES
 ('Сапфир',      12000.00),
 ('Рубин',       3000.00);
 
--- Задача: Зарегистрировать в базе 10 клиентов ломбарда с ФИО, паспортными данными и адресом.
--- Возвращает: статус выполнения вставки (INSERT 0 10).
 INSERT INTO Client (client_last_name, client_first_name, client_middle_name,
                     client_passport_seria, client_passport_number, client_address) VALUES
 ('Иванов',   'Иван',    'Иванович',  '1234','567890','г. Москва, ул. Ленина, д.1, кв.10'),
@@ -51,8 +35,6 @@ INSERT INTO Client (client_last_name, client_first_name, client_middle_name,
 ('Морозова', 'Ольга',   'Павловна',  '8901','343434','г. Владивосток, ул. Светланская, д.12'),
 ('Лебедев',  'Николай', 'Николаевич','9012','565656','г. Самара, ул. Ленинградская, д.4');
 
--- Задача: Добавить в учёт 10 товаров (простых и составных) с указанием вида, процента износа, статуса и типа конструкции.
--- Возвращает: статус выполнения вставки (INSERT 0 10).
 INSERT INTO Item (item_type_id, item_percent_wear, item_status, item_kind) VALUES
 (1, 10, 'принято',      'простой'),   -- 1: кольцо
 (2, 5,  'на_продаже',   'простой'),   
@@ -65,15 +47,11 @@ INSERT INTO Item (item_type_id, item_percent_wear, item_status, item_kind) VALUE
 (4, 5,  'на_продаже',   'составной'), 
 (3, 0,  'принято',      'составной'); 
 
--- Задача: Зафиксировать цену и дату продажи с витрины для товара с кодом 7.
--- Возвращает: статус обновления (UPDATE 1).
 UPDATE Item
    SET item_sale_price = 15000.00,
        item_sale_date  = DATE '2025-09-15'
  WHERE item_id = 7;
 
--- Задача: Указать для простых товаров входящие материалы и их вес.
--- Возвращает: статус выполнения вставки (INSERT 0 7).
 INSERT INTO Item_Materials (i_m_item_id, i_m_item_kind, i_m_materials_id, i_m_weight) VALUES
 (1, 'простой', 1, 5.20),   -- кольцо: золото 585
 (2, 'простой', 3, 3.10),   
@@ -83,8 +61,6 @@ INSERT INTO Item_Materials (i_m_item_id, i_m_item_kind, i_m_materials_id, i_m_we
 (6, 'простой', 2, 4.90),   
 (7, 'простой', 3, 3.00);   
 
--- Задача: Указать для составных товаров входящие в них компоненты и вставки.
--- Возвращает: статус выполнения вставки (INSERT 0 6).
 INSERT INTO Components (components_item_id, components_item_kind, components_item_type_id) VALUES
 (8,  'составной', 6),  
 (8,  'составной', 7), 
@@ -93,8 +69,6 @@ INSERT INTO Components (components_item_id, components_item_kind, components_ite
 (10, 'составной', 7),  
 (10, 'составной', 9);  
 
--- Задача: Оформить 10 залоговых билетов с указанием клиента, товара, даты оформления, суммы займа, комиссии, срока выкупа и даты выкупа.
--- Возвращает: статус выполнения вставки (INSERT 0 10).
 INSERT INTO Pawn (pawn_client_id, pawn_item_id, pawn_sign_date, pawn_summ, pawn_comis, pawn_end_date, pawn_redemption_date) VALUES
 
 (1, 1, DATE '2025-06-01', 25000.00, 15, DATE '2025-09-01', NULL),
@@ -111,8 +85,6 @@ INSERT INTO Pawn (pawn_client_id, pawn_item_id, pawn_sign_date, pawn_summ, pawn_
 (6, 9,  DATE '2025-08-05', 48000.00, 12, DATE '2025-11-05', NULL),
 (7, 10, DATE '2025-07-15', 30000.00, 15, DATE '2025-10-15', NULL);
 
--- Задача: Привязать к товарам их текущие активные залоговые договоры.
--- Возвращает: статусы обновления строк (UPDATE 1 для каждого запроса).
 UPDATE Item SET item_active_pawn_id = 1 WHERE item_id = 1;
 UPDATE Item SET item_active_pawn_id = 2 WHERE item_id = 3;
 UPDATE Item SET item_active_pawn_id = 5 WHERE item_id = 4;
@@ -121,13 +93,12 @@ UPDATE Item SET item_active_pawn_id = 8 WHERE item_id = 8;
 UPDATE Item SET item_active_pawn_id = 9 WHERE item_id = 9;
 UPDATE Item SET item_active_pawn_id = 10 WHERE item_id = 10;
 
--- Задача: Подсчитать, сколько раз каждый клиент обращался за залогом, и вывести список по убыванию числа обращений.
--- Возвращает: фамилию клиента (client_last_name) и количество залогов (cnt).
-SELECT c.client_last_name, COUNT(p.pawn_id) AS cnt
-FROM Client c
-JOIN Pawn p ON p.pawn_client_id = c.client_id
-GROUP BY c.client_last_name
-ORDER BY cnt DESC;
+
+-- +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+-- +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+-- +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+-- +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+-- +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
 
 
 -- 3 лабораторная
@@ -502,3 +473,434 @@ join Pawn p on c.client_id = p.pawn_client_id
 group by c.client_id, c.client_last_name, c.client_first_name
 having count(p.pawn_id) >= 2 and count(*) filter (
     where p.pawn_redemption_date is null and p.pawn_end_date < current_date) = 0;
+
+
+
+
+-- +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+-- +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+-- +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+-- +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+-- +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+
+-- 4 лабораторная
+-- Хранимые процедуры
+-- Задача [п. a]: Процедура без параметров, формирующая список товаров, которые не были выкуплены клиентами в сроки, описанные в договоре
+
+create or replace procedure proc1()
+language plpgsql
+as $$
+begin
+    drop table if exists q;
+    create temp table q (like item);
+
+    insert into q
+    select distinct i.*
+    from Pawn p
+    join Item i on i.item_id = p.pawn_item_id
+    where p.pawn_redemption_date is null
+      and current_date > p.pawn_end_date;
+end;
+$$;
+
+call proc1();
+select * from q;
+
+
+-- Задача [п. b]: Процедура, на входе получающая ФИО клиента и формирующая список товаров, которые он когда-либо приносил закладывать в ломбард
+
+create or replace procedure proc2(p_fio text)
+language plpgsql
+as $$
+begin
+    drop table if exists q;
+    create temp table q (like item);
+
+    insert into q
+    select distinct i.*
+    from Pawn p
+    join Client c on c.client_id = p.pawn_client_id
+    join Item i on i.item_id = p.pawn_item_id
+    where (
+        c.client_last_name || ' ' ||
+        c.client_first_name || ' ' ||
+        coalesce(c.client_middle_name, '')
+    ) = p_fio;
+end;
+$$;
+
+call proc2('Иванов Иван Иванович');
+select * from q;
+
+
+-- Задача [п. c]: Процедура, на входе получающая ФИО клиента, выходной параметр – общая сумма денег, которые он получил за все товары, заложенные им в ломбарде
+
+create or replace procedure proc3(
+    p_fio text,
+    out total_sum numeric(12,2)
+)
+language plpgsql
+as $$
+begin
+    select coalesce(sum(p.pawn_summ), 0)
+    into total_sum
+    from pawn p
+    join client c on c.client_id = p.pawn_client_id
+    where (
+        c.client_last_name || ' ' ||
+        c.client_first_name || ' ' ||
+        coalesce(c.client_middle_name, '')
+    ) = p_fio;
+end;
+$$;
+
+call proc3('Иванов Иван Иванович', null);
+
+-- Задача [п. d]: Процедура, вызывающая вложенную процедуру, которая находит самого «дорогого» клиента (с максимальной суммой денег, полученных им от ломбарда). Главная процедура выводит для этого клиента список товаров, которые он когда-либо приносил в залог, и сведения об их выкупе
+
+create or replace procedure proc41(
+    out top_client_id int
+)
+language plpgsql
+as $$
+begin
+    select p.pawn_client_id
+    into top_client_id
+    from Pawn p
+    group by p.pawn_client_id
+    order by coalesce(sum(p.pawn_summ), 0) desc
+    limit 1;
+end;
+$$;
+
+create or replace procedure proc42()
+language plpgsql
+as $$
+declare
+    v_top_id int;
+    cur_pawns cursor (p_client_id int) for
+        select
+            i.item_id,
+            it.item_type_name,
+            i.item_status,
+            p.pawn_id,
+            p.pawn_summ,
+            p.pawn_end_date,
+            p.pawn_redemption_date
+        from Pawn p
+        join Item i on i.item_id = p.pawn_item_id
+        join Item_type it on it.item_type_id = i.item_type_id
+        where p.pawn_client_id = p_client_id
+        order by p.pawn_id;
+    rec record;
+    v_redemption_info text;
+begin
+    call proc41(v_top_id);
+
+    drop table if exists q;
+    create temp table q (
+        item_id int,
+        item_type_name text,
+        item_status item_status_type,
+        pawn_id int,
+        pawn_summ numeric(12,2),
+        pawn_end_date date,
+        pawn_redemption_date date,
+        redemption_info text
+    );
+
+    if v_top_id is null then
+        return;
+    end if;
+
+    for rec in cur_pawns(v_top_id) loop
+        if rec.pawn_redemption_date is null then
+            if current_date > rec.pawn_end_date then
+                v_redemption_info := 'не выкуплен (просрочен)';
+            else
+                v_redemption_info := 'не выкуплен (срок не истёк)';
+            end if;
+        else
+            v_redemption_info := 'выкуплен';
+        end if;
+
+        insert into q values (
+            rec.item_id,
+            rec.item_type_name,
+            rec.item_status,
+            rec.pawn_id,
+            rec.pawn_summ,
+            rec.pawn_end_date,
+            rec.pawn_redemption_date,
+            v_redemption_info
+        );
+    end loop;
+end;
+$$;
+
+call proc42();
+select * from q;
+
+
+--Пользовательские функции
+-- Задача [п. a]: Скалярная функция, подсчитывающая количество товаров, которые д.б. выставлены на продажу (не выкуплены в срок)
+
+create or replace function func1()
+returns int
+language plpgsql
+as $$
+declare
+    v_count int;
+begin
+    select count(distinct p.pawn_item_id)
+    into v_count
+    from Pawn p
+    where p.pawn_redemption_date is null
+      and current_date > p.pawn_end_date;
+
+    return coalesce(v_count, 0);
+end;
+$$;
+
+select func1();
+
+-- Задача [п. b]: Inline-функция, возвращающая список клиентов, которые не всегда выкупали свои товары
+
+create or replace function func2()
+returns table (
+    client_id int,
+    client_last_name text,
+    client_first_name text,
+    client_middle_name text
+)
+language sql
+as $$
+    select distinct
+        c.client_id,
+        c.client_last_name,
+        c.client_first_name,
+        c.client_middle_name
+    from Client c
+    join Pawn p on p.pawn_client_id = c.client_id
+    where p.pawn_redemption_date is null
+       or p.pawn_redemption_date > p.pawn_end_date;
+$$;
+
+select func2();
+
+-- Задача [п. c]: Multi-statement-функция, выдающая список товаров, состоящих из 2-х и более материалов, и ФИО их владельца
+
+INSERT INTO Item (item_type_id, item_percent_wear, item_status, item_kind) VALUES
+(5, 10, 'принято',    'составной'), -- 11: подвеска с 2 частями
+(1, 5,  'на_продаже', 'составной');
+
+INSERT INTO Components (components_item_id, components_item_kind, components_item_type_id) VALUES
+(11, 'составной', 6),  -- часть 1 для товара 11: Кулон
+(11, 'составной', 7),  -- часть 2 для товара 11: Замок
+(12, 'составной', 7),  -- часть 1 для товара 12: Замок
+(12, 'составной', 9),  -- часть 2 для товара 12: Сапфир
+(12, 'составной', 10); -- часть 3 для товара 12: Рубин
+
+INSERT INTO Pawn (pawn_client_id, pawn_item_id, pawn_sign_date, pawn_summ, pawn_comis, pawn_end_date, pawn_redemption_date) VALUES
+(8,  11, DATE '2025-08-12', 32000.00, 14, DATE '2025-11-12', NULL),
+(9,  12, DATE '2025-08-20', 60000.00, 11, DATE '2025-11-20', NULL);
+ 
+UPDATE Item SET item_active_pawn_id = 11 WHERE item_id = 11;
+UPDATE Item SET item_active_pawn_id = 12 WHERE item_id = 12;
+
+
+INSERT INTO Components_Materials (c_m_components_id, c_m_materials_id, c_m_components_weight) VALUES
+(7,  1,  4.50),  -- товар 11, часть 1 (Кулон): Золото 585, 4.50 г
+(8,  3,  1.80),  -- товар 11, часть 2 (Замок): Серебро 925, 1.80 г
+(9,  3,  2.10),  -- товар 12, часть 1 (Замок): Серебро 925, 2.10 г
+(10, 9,  0.65),  -- товар 12, часть 2 (Сапфир): Сапфир, 0.65 г
+(11, 10, 0.40)   -- товар 12, часть 3 (Рубин): Рубин, 0.40 г
+ON CONFLICT (c_m_components_id, c_m_materials_id)
+DO UPDATE SET c_m_components_weight = EXCLUDED.c_m_components_weight;
+
+
+create or replace function func3()
+returns table (
+    out_item_id int,
+    out_materials_count bigint,
+    out_owner_fio text
+)
+language plpgsql
+as $$
+declare
+    cur_items cursor for
+        select
+            m.item_id,
+            count(distinct m.mat_id) as mat_count
+        from (
+            select im.i_m_item_id as item_id, im.i_m_materials_id as mat_id
+            from Item_materials im
+            where im.i_m_materials_id is not null
+
+            union all
+
+            select comp.components_item_id as item_id, cm.c_m_materials_id as mat_id
+            from Components comp
+            join components_materials cm on cm.c_m_components_id = comp.components_id
+            where cm.c_m_materials_id is not null
+        ) m
+        group by m.item_id
+        having count(distinct m.mat_id) >= 3
+        order by m.item_id;
+
+    rec record;
+    v_owner_fio text;
+begin
+    for rec in cur_items loop
+        select concat_ws(' ', c.client_last_name, c.client_first_name, c.client_middle_name)
+        into v_owner_fio
+        from Pawn p
+        join Client c on c.client_id = p.pawn_client_id
+        where p.pawn_item_id = rec.item_id
+        order by p.pawn_id desc
+        limit 1;
+
+        out_item_id := rec.item_id;
+        out_materials_count := rec.mat_count;
+        out_owner_fio := v_owner_fio;
+
+        return next;
+    end loop;
+end;
+$$;
+
+select * from func3();
+
+
+--Триггеры
+-- Задача [п. a]: Триггер любого типа на добавление товара – если процент износа > 50, то товар не добавляется, выдается соотв. сообщение
+
+create function trg1()
+returns trigger
+language plpgsql
+as $$
+begin
+    if coalesce(new.item_percent_wear, 0) > 50 then
+        raise exception 'Товар не добавлен: процент износа (%) превышает допустимые 50%%', new.item_percent_wear;
+    end if;
+    return new;
+end;
+$$;
+
+
+drop trigger if exists trg_item_wear on Item;
+
+create trigger trg_item_wear
+before insert on Item
+for each row
+execute function trg1();
+
+-- запрет 
+INSERT INTO Item (item_type_id, item_percent_wear, item_status, item_kind)
+VALUES (1, 60, 'принято', 'простой');
+
+-- нормально 
+INSERT INTO Item (item_type_id, item_percent_wear, item_status, item_kind)
+VALUES (1, 20, 'принято', 'простой');
+
+delete from item
+where item_type_id = 1
+  and item_percent_wear = 20
+  and item_status = 'принято'
+  and item_kind = 'простой';
+
+  
+-- Задача [п. b]: Последующий триггер на изменение признака выкупа товара – если срок выкупа истек, то признак выкупа может поменяться только на значение «не выкуплен», если нет, то признак выкупа может поменяться только на значение «выкуплен»
+
+create or replace function trg2()
+returns trigger
+language plpgsql
+as $$
+declare
+    v_end_date date;
+begin
+    if new.item_status is distinct from old.item_status then
+        select pawn_end_date
+        into v_end_date
+        from Pawn
+        where pawn_item_id = new.item_id
+        order by pawn_id desc
+        limit 1;
+
+        if v_end_date is not null then
+            if current_date > v_end_date then
+                new.item_status := 'на_продаже';
+            else
+                new.item_status := 'выкуплено';
+            end if;
+        end if;
+    end if;
+
+    return new;
+end;
+$$;
+
+
+create or replace trigger trg_item_status
+before update of item_status on Item
+for each row
+execute function trg2();
+
+
+update item
+set item_status = 'продано_с_витрины' 
+where item_id = 1;
+
+select item_id, item_status
+from item
+where item_id = 1;
+
+select * from pawn where pawn_item_id = 1 order by pawn_id desc limit 1;
+
+-- Задача [п. c]: Замещающий триггер на операцию удаления владельца товара – если у него по всем договорам товары выкуплены, то удаляем  владельца и все его договора, если нет – ничего не удаляем, выводим сообщение 
+
+create or replace view v_Client as
+select * from Client;
+
+create or replace function trg3()
+returns trigger
+language plpgsql
+as $$
+begin
+    if not exists (
+        select 1
+        from Pawn
+        where pawn_client_id = old.client_id
+          and pawn_redemption_date is null
+    ) then
+        delete from Pawn where pawn_client_id = old.client_id;
+        delete from Client where client_id = old.client_id;
+    else
+        raise notice 'Клиент % не удалён: не по всем договорам товары выкуплены.', old.client_id;
+    end if;
+
+    return null;
+end;
+$$;
+
+drop trigger if exists trg_v_client_delete on v_Client;
+
+create trigger trg_v_client_delete
+instead of delete on v_Client
+for each row
+execute function trg3();
+
+delete from v_Client
+where client_id = 1;
+
+select * from Client where client_id = 1;
+select * from Pawn where pawn_client_id = 1;
+
+
+-- +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+-- +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+-- +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+-- +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+-- +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+
+
