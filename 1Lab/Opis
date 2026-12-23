@@ -74,5 +74,25 @@ e)  Найти клиентов, пользовавшихся услугами �
 
 1 функция - добавить явно что небыло на продаже.
 
+create or replace function func1()
+returns int
+language plpgsql
+as $$
+declare
+    v_count int;
+begin
+    select count(distinct p.pawn_item_id)
+    into v_count
+    from Pawn p inner join Item i on p.pawn_item_id = i.item_id
+    where p.pawn_redemption_date is null
+      and current_date > p.pawn_end_date
+      and i.item_status = 'на_продаже';
+
+    return coalesce(v_count, 0);
+end;
+$$;
+
+select func1();
+
 3 процедура - параметр сделать
 2 тригер - поменять тип на 
