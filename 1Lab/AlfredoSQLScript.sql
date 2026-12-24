@@ -1054,11 +1054,397 @@ $$;
 
 
 
+
 -- +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
 -- +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
 -- +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
 -- +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
 -- +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+
+-- 5 лабораторная
+-- Создание ролей и присвоение им прав на объекты БД (PostgreSQL)
+
+-- 1 часть
+-- Задача: Создать 2 роли и включить в них 2-х пользователей.
+-- role_director - руководитель ломбарда, role_employee - простой сотрудник (приёмщик).
+
+-- роли и пользователи создаются, только если их ещё нет (пользователей мог заранее создать администратор)
+do $$
+begin
+    if not exists (select 1 from pg_roles where rolname = 'role_director') then
+        create role role_director;
+    end if;
+    if not exists (select 1 from pg_roles where rolname = 'role_employee') then
+        create role role_employee;
+    end if;
+    if not exists (select 1 from pg_roles where rolname = 'user_mylogin') then
+        create role user_mylogin login password '1234567';
+    end if;
+    if not exists (select 1 from pg_roles where rolname = 'user1_mylogin') then
+        create role user1_mylogin login password '1234567';
+    end if;
+end;
+$$;
+
+grant role_director to user_mylogin;
+grant role_employee to user1_mylogin;
+revoke execute on all routines in schema public from public;
+revoke create on schema public from public;
+
+-- Права на БД
+do $$
+begin
+    execute format('grant connect, temporary on database %I to role_director, role_employee', current_database());
+end;
+$$;
+grant usage on schema public to role_director, role_employee;
+
+
+-- 2 часть
+-- Задача: Выдать права руководителю: видит всё (в том числе паспорта клиентов), добавляет, изменяет, удаляет,
+-- выполняет все процедуры и функции. Часть прав может передавать дальше.
+
+-- таблицы и представления
+grant select, insert, update, delete on all tables in schema public to role_director;
+
+-- последовательности (нужны для insert в таблицы с полем serial)
+grant usage, select on all sequences in schema public to role_director;
+
+-- процедуры и функции
+grant execute on all routines in schema public to role_director;
+
+-- права с возможностью дальнейшей передачи: справочники, отчёты, часть процедур и функций
+grant select, insert, update on Item_type, Materials to role_director with grant option;
+grant select on view_pawn_details, client_pawns_statistic to role_director with grant option;
+grant execute on procedure proc1, proc2, proc3 to role_director with grant option;
+grant execute on function func1, func2 to role_director with grant option;
+
+
+-- 3 часть
+-- Задача: Выдать права сотруднику: только то, что нужно для приёма и выдачи товара.
+
+-- просмотр: справочники, товары, договоры, сводная карточка залога
+grant select on
+    Item_type, Materials, Item, Item_Materials,
+    Components, Components_Materials, Pawn, view_pawn_details
+to role_employee;
+
+-- клиенты: видит только код и ФИО, паспорт и адрес закрыты (права на отдельные столбцы)
+grant select (client_id, client_last_name, client_first_name, client_middle_name) on Client to role_employee;
+
+-- добавление: новый клиент, товар и его состав, договор
+grant insert on
+    Client, Item, Item_Materials, Components, Components_Materials, Pawn
+to role_employee;
+
+-- изменение: только отдельные столбцы
+grant update (client_last_name, client_first_name, client_middle_name, client_address) on Client to role_employee;
+grant update (item_active_pawn_id, item_status, item_sale_price, item_sale_date) on Item to role_employee;
+grant update (pawn_redemption_date) on Pawn to role_employee;
+
+-- изменение и удаление: только состав товара (если ошибся при вводе)
+grant update, delete on Item_Materials, Components, Components_Materials to role_employee;
+
+-- последовательности для insert
+grant usage on sequence
+    client_client_id_seq, item_item_id_seq, components_components_id_seq, pawn_pawn_id_seq
+to role_employee;
+
+-- ограниченный набор процедур и функций:
+-- proc1 - просроченные товары, proc2 - товары клиента, func1 - сколько товаров пора выставить, func3 - товары и владельцы.
+-- Не выдаём: proc3, proc41, proc42 (деньги клиентов) и func2 (клиенты, которые не выкупали товары).
+grant execute on procedure proc1, proc2 to role_employee;
+grant execute on function func1, func3 to role_employee;
+
+
+-- 4 часть
+-- Задача: Дать полный запрет - сотрудник не может удалять договоры, даже если ему по ошибке выдадут право DELETE.
+-- Команды DENY (как в T-SQL) в PostgreSQL нет: всё, что не выдано, и так запрещено.
+-- Но запрет, который сильнее любого GRANT, можно сделать ограничивающей (restrictive) политикой строк.
+
+alter table Pawn enable row level security;
+
+drop policy if exists pawn_all on Pawn;
+drop policy if exists pawn_deny_delete on Pawn;
+
+-- общая политика: строки доступны всем, у кого есть права на таблицу
+create policy pawn_all on Pawn
+    for all to public
+    using (true) with check (true);
+
+-- запрет: для сотрудника при удалении не подходит ни одна строка
+create policy pawn_deny_delete on Pawn
+    as restrictive
+    for delete to role_employee
+    using (false);
+
+-- проверка запрета: специально выдаём право DELETE, удаление проверяется в части 6
+grant delete on Pawn to user1_mylogin;
+
+
+-- 5 часть
+-- Задача: Проверить права руководителя (user_mylogin, пароль 1234567).
+-- Подключиться под ним: в Query Tool нажать на название подключения вверху - New Connection,
+-- выбрать Database: своя БД (по умолчанию там postgres), User: user_mylogin.
+-- Команда set role в начале делает то же самое без переподключения, если вы подключены как postgres.
+
+drop table if exists q;
+set role user_mylogin;
+select session_user, current_user;   -- current_user должен быть user_mylogin
+
+-- можно: видит паспорта и адреса
+select * from Client;
+
+-- можно: статистика по клиентам, процедуры и функции
+select * from client_pawns_statistic;
+call proc3('Иванов Иван Иванович', null);
+call proc42();
+select * from q;
+select * from func2();
+
+-- можно: добавить, изменить, удалить материал (данные остаются как были)
+insert into Materials (materials_name, materials_price) values ('Тестовый материал', 100);
+update Materials set materials_price = 200 where materials_name = 'Тестовый материал';
+select * from Materials where materials_name = 'Тестовый материал';
+delete from Materials where materials_name = 'Тестовый материал';
+
+-- можно: передать сотруднику право, полученное with grant option
+grant execute on function func2 to user1_mylogin;
+
+-- право не передаётся: select на Client выдан без grant option
+-- (на вкладке Messages будет предупреждение «no privileges were granted» / «права не были назначены»)
+grant select on Client to user1_mylogin;
+
+-- нельзя: очистить или удалить таблицу (список запретов выводится на вкладке Messages)
+do $$
+declare
+    v_sql text;
+begin
+    foreach v_sql in array array[
+        'truncate Pawn',
+        'drop table Materials'
+    ] loop
+        begin
+            execute v_sql;
+            raise exception 'команда выполнилась';   -- отменяет команду, если она вдруг разрешена
+        exception
+            when insufficient_privilege then
+                raise notice 'ЗАПРЕЩЕНО: %   (%)', v_sql, sqlerrm;
+            when others then
+                raise notice 'НЕ ЗАПРЕЩЕНО: %   (%)', v_sql, sqlerrm;
+        end;
+    end loop;
+end;
+$$;
+
+drop table if exists q;
+reset role;
+
+
+-- 6 часть
+-- Задача: Проверить права сотрудника (user1_mylogin, пароль 1234567). Подключаться так же, как в части 5.
+
+drop table if exists q;
+set role user1_mylogin;
+select session_user, current_user;   -- current_user должен быть user1_mylogin
+
+-- можно: ФИО клиентов, договоры, сводная карточка
+select client_id, client_last_name, client_first_name, client_middle_name from Client;
+select * from Pawn;
+select * from view_pawn_details;
+
+-- можно: разрешённые процедуры и функции
+call proc1();
+select * from q;
+call proc2('Иванов Иван Иванович');
+select * from q;
+select func1();
+select * from func3();
+
+-- можно: func2, потому что право передал руководитель
+select * from func2();
+
+-- можно: полный цикл работы - клиент, товар, договор, выкуп (в конце всё отменяется)
+do $$
+declare
+    v_client int;
+    v_item   int;
+    v_pawn   int;
+    v_status item_status_type;
+begin
+    insert into Client (client_last_name, client_first_name, client_middle_name,
+                        client_passport_seria, client_passport_number, client_address)
+    values ('Тестов', 'Тест', 'Тестович', '0000', '000001', 'г. Москва')
+    returning client_id into v_client;
+
+    insert into Item (item_type_id, item_percent_wear)
+    values (1, 10)
+    returning item_id into v_item;
+
+    insert into Item_Materials (i_m_item_id, i_m_item_kind, i_m_materials_id, i_m_weight)
+    values (v_item, 'простой', 1, 3.50);
+
+    insert into Pawn (pawn_client_id, pawn_item_id, pawn_sign_date, pawn_summ, pawn_comis, pawn_end_date)
+    values (v_client, v_item, current_date, 15000, 10, current_date + 30)
+    returning pawn_id into v_pawn;
+
+    update Item set item_active_pawn_id = v_pawn where item_id = v_item;
+
+    update Pawn set pawn_redemption_date = current_date where pawn_id = v_pawn;
+    update Item set item_status = 'выкуплено', item_active_pawn_id = null where item_id = v_item
+    returning item_status into v_status;
+
+    raise exception 'клиент, товар и договор добавлены, статус товара «%»', v_status;
+exception when others then
+    raise notice 'Работа сотрудника: %', sqlerrm;
+end;
+$$;
+
+-- нельзя: всё, что не входит в работу сотрудника (список запретов выводится на вкладке Messages)
+do $$
+declare
+    v_sql text;
+begin
+    foreach v_sql in array array[
+        'select * from Client',                                             -- паспорт и адрес клиента
+        'select client_passport_seria, client_passport_number from Client',
+        'select * from client_pawns_statistic',                             -- статистика по клиентам
+        'update Materials set materials_price = 1 where materials_id = 1',  -- цена материала
+        'update Pawn set pawn_summ = 1 where pawn_id = 1',                  -- сумма договора
+        'delete from Client where client_id = 1',
+        'delete from Item where item_id = 1',
+        'call proc3(''Иванов Иван Иванович'', null)',                       -- процедуры руководителя
+        'call proc42()'
+    ] loop
+        begin
+            execute v_sql;
+            raise exception 'команда выполнилась';   -- отменяет команду, если она вдруг разрешена
+        exception
+            when insufficient_privilege then
+                raise notice 'ЗАПРЕЩЕНО: %   (%)', v_sql, sqlerrm;
+            when others then
+                raise notice 'НЕ ЗАПРЕЩЕНО: %   (%)', v_sql, sqlerrm;
+        end;
+    end loop;
+end;
+$$;
+
+-- полный запрет: право DELETE выдано, но политика не даёт удалить ни одной строки
+do $$
+declare
+    v_count int;
+begin
+    delete from Pawn where pawn_id = 1;
+    get diagnostics v_count = row_count;
+
+    raise exception 'удалено договоров: %', v_count;
+exception when others then
+    raise notice 'Полный запрет: %', sqlerrm;
+end;
+$$;
+
+drop table if exists q;
+reset role;
+
+
+-- 7 часть
+-- Задача: Отозвать выданные права. Выполняется под postgres (владельцем БД).
+
+-- забираем DELETE, который выдавали для проверки запрета
+revoke delete on Pawn from user1_mylogin;
+
+-- забираем у руководителя возможность передавать func2 дальше;
+-- cascade отзывает и то, что он уже успел передать, сам руководитель выполнять func2 может
+revoke grant option for execute on function func2 from role_director cascade;
+
+-- забираем у сотрудника процедуру и право изменять адрес клиента
+revoke execute on procedure proc2 from role_employee;
+revoke update (client_address) on Client from role_employee;
+
+-- проверка: сотрудник больше не может выполнять func2 и proc2
+set role user1_mylogin;
+do $$
+declare
+    v_sql text;
+begin
+    foreach v_sql in array array[
+        'select * from func2()',
+        'call proc2(''Иванов Иван Иванович'')'
+    ] loop
+        begin
+            execute v_sql;
+            raise exception 'команда выполнилась';
+        exception
+            when insufficient_privilege then
+                raise notice 'ЗАПРЕЩЕНО: %   (%)', v_sql, sqlerrm;
+            when others then
+                raise notice 'НЕ ЗАПРЕЩЕНО: %   (%)', v_sql, sqlerrm;
+        end;
+    end loop;
+end;
+$$;
+reset role;
+
+-- проверка: сам руководитель func2 выполнять может
+set role user_mylogin;
+select * from func2();
+reset role;
+
+-- возвращаем сотруднику нужные для работы права
+grant execute on procedure proc2 to role_employee;
+grant update (client_address) on Client to role_employee;
+
+
+-- 8 часть
+-- Задача: Посмотреть, какие права выданы.
+
+-- кто в какой роли состоит
+select r.rolname as role_name, m.rolname as user_name
+from pg_auth_members am
+inner join pg_roles r on r.oid = am.roleid
+inner join pg_roles m on m.oid = am.member
+where r.rolname in ('role_director', 'role_employee')
+order by r.rolname, m.rolname;
+
+-- права на таблицы и представления (YES - можно передавать дальше)
+select grantee, table_name, is_grantable, string_agg(privilege_type, ', ' order by privilege_type) as privileges
+from information_schema.role_table_grants
+where grantee in ('role_director', 'role_employee', 'user_mylogin', 'user1_mylogin')
+group by grantee, table_name, is_grantable
+order by grantee, table_name;
+
+-- права на отдельные столбцы, выданные сотруднику
+select table_name, privilege_type, string_agg(column_name, ', ' order by column_name) as columns
+from information_schema.role_column_grants
+where grantee = 'role_employee' and table_name = 'client' and privilege_type in ('SELECT', 'UPDATE')
+group by table_name, privilege_type;
+
+-- права на процедуры и функции
+select grantee, routine_name, is_grantable
+from information_schema.role_routine_grants
+where grantee in ('role_director', 'role_employee', 'user_mylogin', 'user1_mylogin')
+order by grantee, routine_name;
+
+
+-- То же самое через интерфейс pgAdmin (вместо SSMS):
+--   создать роль или пользователя: Login/Group Roles - Create - Login/Group Role
+--       (Definition - пароль, Privileges - Can login?, Membership - в какие роли входит);
+--   права на один объект: правой кнопкой по таблице или функции - Properties - Security - Privileges
+--       (галочка With grant option - возможность передачи);
+--   права на отдельный столбец: Columns - нужный столбец - Properties - Security;
+--   права сразу на много объектов: правой кнопкой по схеме public - Grant Wizard;
+--   подключиться под другим пользователем: в Query Tool название подключения - New Connection - Database и User.
+
+
+-- 9 часть
+-- выполнить под postgres.
+
+-- drop policy if exists pawn_deny_delete on Pawn;
+-- drop policy if exists pawn_all on Pawn;
+-- alter table Pawn disable row level security;
+-- drop owned by user_mylogin, user1_mylogin, role_director, role_employee cascade;
+-- drop role user_mylogin, user1_mylogin, role_director, role_employee;
+-- grant execute on all routines in schema public to public;
 
 
 
