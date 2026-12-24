@@ -903,4 +903,162 @@ select * from Pawn where pawn_client_id = 1;
 -- +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
 -- +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
 
+--исправление
+-- 4 лабораторная
+-- Хранимые процедуры
+-- Задача [п. c]: Процедура, на входе получающая ФИО клиента, выходной параметр – общая сумма денег, которые он получил за все товары, заложенные им в ломбарде
+
+create or replace procedure proc3(
+    in  p_fio     text,           
+    out total_sum numeric(12,2)   
+)
+language plpgsql
+as $$
+begin
+    select coalesce(sum(p.pawn_summ), 0)
+    into total_sum
+    from pawn p
+    join client c on c.client_id = p.pawn_client_id
+    where (
+        c.client_last_name || ' ' ||
+        c.client_first_name || ' ' ||
+        coalesce(c.client_middle_name, '')
+    ) = p_fio;
+end;
+$$;
+do $$
+declare
+    v_fio   text := 'Иванов Иван Иванович';
+    v_total numeric(12,2);
+begin
+    call proc3(v_fio, v_total);
+    raise notice 'Клиент: %, всего получено: % руб.', v_fio, v_total;
+end;
+$$;
+
+call proc3('Иванов Иван Иванович', null);
+
+--Пользовательские функции
+-- Задача [п. a]: Скалярная функция, подсчитывающая количество товаров, которые д.б. выставлены на продажу (не выкуплены в срок)
+
+create or replace function func1()
+returns int
+language plpgsql
+as $$
+declare
+    v_count int;
+begin
+    select count(distinct p.pawn_item_id)
+    into v_count
+    from Pawn p inner join Item i on p.pawn_item_id = i.item_id
+    where p.pawn_redemption_date is null
+      and current_date > p.pawn_end_date
+      and i.item_status not in ('на_продаже', 'продано_с_витрины');  -- товар ещё не был на продаже
+
+    return coalesce(v_count, 0);
+end;
+$$;
+
+select func1();
+
+-- Задача [п. b]: Последующий триггер на изменение признака выкупа товара – если срок выкупа истек, то признак выкупа может поменяться только на значение «не выкуплен», если нет, то признак выкупа может поменяться только на значение «выкуплен»
+
+create or replace function trg2()
+returns trigger
+language plpgsql
+as $$
+declare
+    v_end_date date;
+begin
+    -- срок выкупа берём из последнего договора на этот товар
+    select pawn_end_date
+    into v_end_date
+    from Pawn
+    where pawn_item_id = new.item_id
+    order by pawn_id desc
+    limit 1;
+
+    -- срок истёк: поставить «выкуплен» нельзя
+    if current_date > v_end_date and new.item_status = 'выкуплено' then
+        raise exception 'Срок выкупа товара % истёк %: признак выкупа может поменяться только на «не выкуплен»',
+            new.item_id, v_end_date;
+    end if;
+
+    -- срок не истёк: можно поставить только «выкуплен»
+    if current_date <= v_end_date and new.item_status <> 'выкуплено' then
+        raise exception 'Срок выкупа товара % истекает только %: признак выкупа может поменяться только на «выкуплен»',
+            new.item_id, v_end_date;
+    end if;
+
+    return null;  -- последующий (AFTER) триггер: возвращаемое значение не используется
+end;
+$$;
+
+
+drop trigger if exists trg_item_status on Item;
+
+create trigger trg_item_status
+after update of item_status on Item
+for each row
+when (old.item_status is distinct from new.item_status)
+execute function trg2();
+
+
+-- проверка 1: срок у товара 11 истёк, ставим «выкуплено» - нельзя
+do $$
+begin
+    update Item set item_status = 'выкуплено' where item_id = 11;
+exception when others then
+    raise notice 'Проверка 1: %', sqlerrm;
+end;
+$$;
+
+-- проверка 2: срок истёк, ставим «на_продаже» (не выкуплен) - можно
+do $$
+declare
+    v_status item_status_type;
+begin
+    update Item set item_status = 'на_продаже' where item_id = 11
+    returning item_status into v_status;
+
+    raise exception 'статус изменён на «%»', v_status;
+exception when others then
+    raise notice 'Проверка 2: %', sqlerrm;
+end;
+$$;
+
+-- проверка 3: продлеваем срок договора, ставим «выкуплено» - можно
+do $$
+declare
+    v_status item_status_type;
+begin
+    update Pawn set pawn_end_date = current_date + 30 where pawn_item_id = 11;
+    update Item set item_status = 'выкуплено' where item_id = 11
+    returning item_status into v_status;
+
+    raise exception 'статус изменён на «%»', v_status;
+exception when others then
+    raise notice 'Проверка 3: %', sqlerrm;
+end;
+$$;
+
+-- проверка 4: срок не истёк, ставим «на_продаже» - нельзя
+do $$
+begin
+    update Pawn set pawn_end_date = current_date + 30 where pawn_item_id = 11;
+    update Item set item_status = 'на_продаже' where item_id = 11;
+exception when others then
+    raise notice 'Проверка 4: %', sqlerrm;
+end;
+$$;
+
+
+
+-- +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+-- +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+-- +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+-- +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+-- +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+
+
 
